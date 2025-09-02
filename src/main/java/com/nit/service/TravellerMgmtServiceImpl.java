@@ -1,0 +1,137 @@
+package com.nit.service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.nit.entity.TravellerEntity;
+import com.nit.exception.TravellerNotFoundException;
+import com.nit.repository.ITravellerRepository;
+import com.nit.vo.TravellerVO;
+
+import jakarta.transaction.Transactional;
+
+@Service
+public class TravellerMgmtServiceImpl implements ITravellerMgmtService {
+
+	@Autowired
+	private ITravellerRepository travellerRepo;
+	
+	@Override
+	public String registerTraveller(TravellerVO vo) {
+		//convert vo to Entity
+		TravellerEntity entity = new TravellerEntity();
+		BeanUtils.copyProperties(vo, entity);
+		//set reuired data 
+		entity.setCreateBy(System.getProperty("user.name"));
+		int idVal=travellerRepo.save(entity).getTid();
+		return "Traveller is saved with id value::"+idVal;
+	}
+	
+    @Override
+	public String registerGroupTravellers(List<TravellerVO> listVO) {
+		//conver listVO to listEntity
+    	List<TravellerEntity> listEntity=new  ArrayList<>();
+    	listVO.forEach(vo->{
+    		TravellerEntity entity=new TravellerEntity();
+    		entity.setCreateBy(System.getProperty("user.name"));
+    		BeanUtils.copyProperties(vo, entity);
+    		listEntity.add(entity);
+    	});
+    	
+    	//use repo
+    	
+    	List<TravellerEntity> saveListEntities=travellerRepo.saveAll(listEntity);
+    	List<Integer> listIds=saveListEntities.stream().map(TravellerEntity::getTid).toList();
+    	return "Travellers are saved with id values ::"+listIds;
+	}
+    @Override
+    public List<TravellerVO> showAllTravellers() {
+    	//use repo
+    	List<TravellerEntity> listEntity=travellerRepo.findAll();
+    	//convert listEntity to listVO
+    	List<TravellerVO> listVO=listEntity.stream().map(entity->{
+    		                   TravellerVO vo=new TravellerVO();
+    		                   BeanUtils.copyProperties(entity, vo);
+    		                   return vo;
+    		
+    	}).collect(Collectors.toList());
+    	return listVO;
+    }
+    
+    @Override
+    public TravellerVO showTravellerById(int id) {
+    	//use repo
+    	TravellerEntity entity=travellerRepo.findById(id).orElseThrow(()->new TravellerNotFoundException("Invalid Id"));
+    	//convert vo to entity
+    	TravellerVO  vo = new TravellerVO();
+    	BeanUtils.copyProperties(entity, vo);
+    	return vo;
+    }
+    
+    @Override
+    public List<TravellerVO> showTravellerByCountries(List<String> listCountries) {
+    	//use repo
+    	List<TravellerEntity> listEntity=travellerRepo.fetchTravellerByCountries(listCountries);
+    	//convert listEntity to listVO
+    	
+    	List<TravellerVO> listVO=listEntity.stream().map(entity->{
+    		           TravellerVO vo=new TravellerVO();
+    		           BeanUtils.copyProperties(entity, vo);
+    		           return vo;
+    	}).collect(Collectors.toList());
+    	return listVO;
+    }
+    
+    @Override
+    public String updateHeadingToByCurrentLocation(String currentLocation, String newDestination) {
+    	//use repo
+    	List<TravellerEntity> listEntity = travellerRepo.findByCurrentLocation(currentLocation);
+    	//update heading to 
+    	listEntity.forEach(entity->{
+    		             entity.setHeadingTo(newDestination);
+    	                        
+    	
+    	});
+    	
+    	//update all
+    	travellerRepo.saveAll(listEntity);
+    	return listEntity.size()+"no.of Travellers  HeadingTO Location is changed";
+    }
+    @Override
+    public String updateTraveller(TravellerVO vo) {
+    	//findById
+    	TravellerEntity entity=travellerRepo.findById(vo.getTid()).orElseThrow(()->new TravellerNotFoundException("Invalid Id"));
+    	//copy new data replacing old data
+    	
+    	BeanUtils.copyProperties( vo , entity);
+    	//update the object
+    	travellerRepo.save(entity);
+    	return vo.getTid()+"Traveller is updated";
+    }
+    
+    @Override
+    public String deleteTravellerById(int id) {
+    	//find by id
+    	TravellerEntity entity=travellerRepo.findById(id).orElseThrow(()-> new TravellerNotFoundException("Invalid Id"));
+    	//delete the Traveller
+    	travellerRepo.deleteById(id);
+    	return "Traveller Found And Deleted";
+    }
+    
+    @Override
+    @Transactional
+    public String deleteTravellersByCountries(List<String> countries) {
+    	
+    	//use repo
+    	int count=travellerRepo.deleteTravellerByCountries(countries);
+    	int count1=travellerRepo.deleteOrphanTravellers();
+    	return count1==0?"No Travellers are found":count+"no.of Travellers are found and deleted";
+    }
+    
+
+}//class
